@@ -3,6 +3,7 @@
 		"websocket_url": "ws://127.0.0.1:8000"
 	},
     "behavior_flags": {
+        "auto_load_mods"        : true,
         "leaderboard_context"   : true,
         "neuro_menu_control"    : true,
         "force_menu_actions"    : false,
@@ -60,7 +61,7 @@
 		"cut_wire_simple"   : "Cut a wire by its number from top to bottom.",
 		"cut_wire_complicated": "Cut an uncut wire by its numbered position from left to right.",
 		"cut_wire_sequences": "Cut a wire by its numbered position on the current panel.",
-		"press_key"         : "Press one of the symbols on the keypad",
+		"press_keys"        : "Enter a list of 1 to 4 symbols to press in order on the keypad.",
 		"check_maze_positions": "Check the positions of the symbols on the maze.",
 		"move_maze"         : "Press one of the maze's directional arrows.",
 		"press_memory_button": "Press a button by its position from left to right.",
@@ -69,7 +70,7 @@
 		"check_letters"     : "Cycle through every available letter at one password position.",
 		"set_letter"        : "Rotate one password position to a desired available letter.",
 		"submit_password"   : "Submit the currently displayed password.",
-		"press_color"       : "Press one colored button on the Simon Says module.",
+		"press_colors"      : "Press 1–5 colors in order using a colors array. Repeated colors are allowed. Stops on a strike, module solve, or mission end.",
 		"press_word"        : "Press one of the words currently shown on the module.",
 		"select_child"      : "Select and interact with one of this module's parts by index (0-based).",
 		"submit_panel"      : "Submit the current panel and attempt to move to the next panel.",
@@ -84,9 +85,9 @@
 	},
     "static_contexts": {
         "context_main_menu_start"   : "You are at the KTANE main menu. Start a mission using start_mission.",
-        "context_mission_start"     : "A KTANE mission is active. Work with the manual user to defuse the bomb.",
+        "context_mission_start"     : "A KTANE mission is active. Work with the person reading the manual to defuse the bomb. Describe the focused module and its relevant details, ask for the instructions you need, and carry out their directions. Share observations while taking useful actions rather than only announcing what you intend to do. Report strikes, solves, and anything that changes.",
         "context_defused"           : "The bomb has been defused!.",
-        "context_solved"            : ".",
+        "context_solved"            : "solved.",
         "context_exploded"          : "There is an annoying alarm going off!"
     }
 }

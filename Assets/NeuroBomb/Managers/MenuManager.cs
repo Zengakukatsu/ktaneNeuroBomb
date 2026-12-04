@@ -137,6 +137,10 @@ public class MenuManager : MonoBehaviour {
 
 		selectable.HandleDeselect(null);
 
+		if (selectable == bomb_binder.Selectable){
+			FloatingHoldable holdable =selectable.GetComponent<FloatingHoldable>();
+			yield return SelectableHelper.PickupRotation(holdable);}
+
 		if (refreshPage)RefreshPage();
 	}
 

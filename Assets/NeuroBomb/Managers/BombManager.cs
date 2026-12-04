@@ -16,6 +16,7 @@ public class BombManager : MonoBehaviour {
 	public List<ModuleInfo> modules { get; private set; }
 	public ActionWindow module_window;
 	public ActionWindow global_window;
+	public ActionWindow focus_window;
 	public BombComponent focus;
 	public bool mission_ended;
 
@@ -64,12 +65,15 @@ public class BombManager : MonoBehaviour {
 		FloatingHoldable holdable = bomb.GetComponent<FloatingHoldable>();
 		KTInputManager.Instance.SelectableManager.Hold(holdable);
 
+		yield return SelectableHelper.PickupRotation(holdable);
+
 		alarm_clock = FindObjectOfType<AlarmClock>();
 		EnvironmentEvents.OnAlarmClockChange += AlarmClockChanged;
 
 		Populate();
 		SendBombContext();
 		MakeGlobalWindow();
+		MakeFocusWindow();
 
 		Debug.Log("[NeuroBomb] Bomb populated with " + bomb.BombComponents.Count + " component(s).");
 	}
@@ -119,7 +123,6 @@ public class BombManager : MonoBehaviour {
 			.AddAction(new ActionCheckSides(this))
 			.AddAction(new ActionBombStatus(this))
 			.AddAction(new ActionModuleStatus(this))
-			.AddAction(new ActionFocusModule(this))
 			.Register();
 	}
 
@@ -132,6 +135,22 @@ public class BombManager : MonoBehaviour {
 			info.handler.RegisterActions(module_window, this);
 			return;
 		}
+	}
+
+	public void MakeFocusWindow()
+	{
+		if (focus_window != null){
+			focus_window.End();
+			focus_window = null;
+		}
+
+		if (mission_ended) return;
+
+		focus_window = ActionWindow.Create(gameObject);
+		focus_window
+			.SetContext("Choose another module to focus on. Good idea to use after solving a module.")
+			.AddAction(new ActionFocusModule(this))
+			.Register();
 	}
 
 	private void SendBombContext()
@@ -154,6 +173,7 @@ public class BombManager : MonoBehaviour {
 
 		module_window = null;
 		global_window = null;
+		focus_window = null;
 	}
 
 	private void AlarmClockChanged(bool on)

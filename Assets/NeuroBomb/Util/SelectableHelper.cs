@@ -27,4 +27,24 @@ public static class SelectableHelper {
 
 		selectable.HandleDeselect(null);
 	}
+
+    public static IEnumerator PickupRotation(FloatingHoldable holdable)
+    {
+        SelectableManager manager = KTInputManager.Instance.SelectableManager;
+        float elapsed = 0f;
+
+        while (holdable != null && manager.GetCurrentFloatingHoldable() == holdable){
+            if (!Application.isFocused){
+                manager.SetControlsRotation(
+                    manager.GetBaseHeldObjectTransform().rotation
+                    * Quaternion.Euler(
+                        manager.GetHeldObjectTiltEulerAngles()));
+            }
+			
+            if (elapsed >= holdable.PickupTime) break;
+
+            yield return null;
+            elapsed += Time.deltaTime;
+        }
+    }
 }

@@ -6,9 +6,11 @@ using NeuroSdk.Actions;
 using NeuroSdk.Json;
 using NeuroSdk.Messages.Outgoing;
 using NeuroSdk.Websocket;
+using Newtonsoft.Json.Linq;
 
 public class KeypadModuleHandler : BombModuleHandler
 {
+
     private const bool use_text_names = true;
 
     private static readonly Dictionary<string, string> SymbolNames =
@@ -54,18 +56,18 @@ public class KeypadModuleHandler : BombModuleHandler
     }
 
     public override string GetContext(){
-        StringBuilder context = new StringBuilder("The keypad symbols are: ");
+        List<string> solved = new List<string>();
+        List<string> unsolved = new List<string>();
 
-        for (int i = 0; i < component.buttons.Length; i++){
-            if (i > 0) context.Append(", ");
+        foreach (KeypadButton button in component.buttons){
+            if (button.IsStayingDown){solved.Add(GetSymbolName(button));}
+            else{unsolved.Add(GetSymbolName(button));}}
 
-            context.Append(GetSymbolName(component.buttons[i]));
-        }
+        StringBuilder context = new StringBuilder();
 
-        context.Append(
-            use_text_names
-                ? ". Use press_key with a symbol name."
-                : ". Use press_key with the symbol.");
+        context.AppendLine("Symbols solved: " + (solved.Count == 0 ? "none" : string.Join(", ", solved.ToArray())) + ".");
+        context.AppendLine("Symbols unsolved: " + (unsolved.Count == 0 ? "none" : string.Join(", ", unsolved.ToArray())) + ".");
+        context.Append("Use press_keys with a symbols array in the order to press.");
 
         return context.ToString();
     }
@@ -74,7 +76,7 @@ public class KeypadModuleHandler : BombModuleHandler
     {
         window
             .SetContext(GetContext())
-            .AddAction(new ActionPressKey(manager, component))
+            .AddAction(new ActionPressKeys(manager, component))
 		    .SetPersistent()
             .Register();
     }
@@ -92,12 +94,12 @@ public class KeypadModuleHandler : BombModuleHandler
         return name;
     }
 
-    private class ActionPressKey : BusyAction<Selectable>
+    private class ActionPressKeys : BusyAction<List<Selectable>>
     {
         private readonly KeypadComponent component;
         private readonly Dictionary<string, KeypadButton> buttons;
 
-        public ActionPressKey(BombManager manager, KeypadComponent component) : base(manager)
+        public ActionPressKeys(BombManager manager, KeypadComponent component) : base(manager)
         {
             this.component = component;
 
@@ -107,22 +109,25 @@ public class KeypadModuleHandler : BombModuleHandler
         }
 
         public override string Name{
-            get { return "press_key"; }}
+            get { return "press_keys"; }}
 
         protected override string Description{
-			get{return ConfigHelper.Get("FALLBACK - Press one of the symbols on the keypad.", "action_descriptions", Name);}}
+			get{return ConfigHelper.Get("FALLBACK - Enter a list of 1 to 4 symbols to press in order on the keypad.", "action_descriptions", Name);}}
 
         protected override JsonSchema Schema{
             get{
                 return new JsonSchema{
                     Type = JsonSchemaType.Object,
-                    Required = new List<string> { "symbol" },
-                    Properties = new Dictionary<string, JsonSchema>
+                    Required = new List<string> { "symbols" },
+                    Properties = new Dictionary<string, JsonSchema>{
                         {
-                            {
-                                "symbol",
-                                new JsonSchema
-                                {
+                            "symbols",
+                            new JsonSchema{
+                                Type = JsonSchemaType.Array,
+                                MinItems = 1,
+                                MaxItems = 4,
+                                UniqueItems = true,
+                                Items = new JsonSchema{
                                     Type = JsonSchemaType.String,
                                     Enum = buttons.Keys
                                         .Select(x => (object)x)
@@ -130,58 +135,114 @@ public class KeypadModuleHandler : BombModuleHandler
                                 }
                             }
                         }
+                    }
                 };
             }
         }
 
-        protected override ExecutionResult ValidateAction(ActionJData actionData, out Selectable selectable)
-        {
-            selectable = null;
+        protected override ExecutionResult ValidateAction(ActionJData actionData, out List<Selectable> selectables){
+            selectables = null;
 
-            if (component.IsSolved){
-                return ExecutionResult.Failure("The module is already solved. Try switching Modules");}
+            JArray symbols = actionData.Data == null
+                ? null
+                : actionData.Data["symbols"] as JArray;
 
-            if (actionData.Data == null || actionData.Data["symbol"] == null){
-                return ExecutionResult.Failure("symbol was missing.");}
+            if (symbols == null || symbols.Count < 1 || symbols.Count > 4) return ExecutionResult.Failure("symbols must be an array of 1–4 symbol names.");
 
-            string symbol = actionData.Data["symbol"].ToString();
+            List<Selectable> validated = new List<Selectable>();
 
-            KeypadButton button;
+            foreach (JToken token in symbols){
+                if (token.Type != JTokenType.String) return ExecutionResult.Failure("Every symbol must be a string. No keys were pressed.");
 
-            if (!buttons.TryGetValue(symbol, out button)){
-                return ExecutionResult.Failure("That symbol is not on the keypad.");}
+                string symbol = token.ToObject<string>();
 
-            if (button.IsStayingDown){
-				return ExecutionResult.Failure("That key has already been pressed.");}
+                KeypadButton button;
+                if (!buttons.TryGetValue(symbol, out button)) return ExecutionResult.Failure("Unknown symbol: " + symbol + ". No keys were pressed.");
 
-            selectable = button.GetComponent<Selectable>();
+                Selectable selectable = button.GetComponent<Selectable>();
 
-            if (selectable == null){
-                return ExecutionResult.Failure("That key is not selectable.");}
+                if (selectable == null) return ExecutionResult.Failure(symbol + " is not selectable. No keys were pressed.");
 
-            return ExecutionResult.Success("Pressing " + symbol + "...");
+                validated.Add(selectable);
+            }
+
+            selectables = validated;
+
+            return ExecutionResult.Success(
+                "Pressing the requested symbols in order, stopping at the first incorrect key.");
         }
 
-        protected override void Execute(Selectable selectable)
+        protected override void Execute(List<Selectable> selectables)
         {
-            manager.StartCoroutine(PressKey(selectable));
+            manager.StartCoroutine(PressKeys(selectables));
         }
 
-        private IEnumerator PressKey(Selectable selectable)
+        private IEnumerator PressKeys(List<Selectable> selectables)
         {
             manager.IsBusy = true;
-            KeypadButton button = selectable.GetComponent<KeypadButton>();
-            ResultTracker result = new ResultTracker(component);
 
-            yield return manager.StartCoroutine(SelectableHelper.SelectInteract(selectable));
-            yield return null;
+            StringBuilder report = new StringBuilder();
 
-            string light = button.IsStayingDown
-        		? "The key's light turned green. "
-                : "The key flashed red. ";
+            string outcome = "";
+            try{
+                foreach (Selectable selectable in selectables){
+                    if (manager.mission_ended || manager.bomb.HasDetonated || manager.bomb.IsSolved()){
+                        report.AppendLine("Mission ended. Sequence stopped.");
+                        break;}
 
-            Context.Send(KeypadModuleHandler.GetSymbolName(button) + " pressed. " + light + result.Read());
-            manager.IsBusy = false;
+                    if (component.IsSolved){
+                        report.AppendLine("Module solved. Sequence stopped.");
+                        break;}
+
+                    KeypadButton button = selectable == null
+                        ? null
+                        : selectable.GetComponent<KeypadButton>();
+
+                    if (button == null){
+                        report.AppendLine("The next key is unavailable. Sequence stopped.");
+                        break;}
+
+                    string symbol = GetSymbolName(button);
+
+                    if (button.IsStayingDown){
+                        report.AppendLine("The " + symbol + " key was already pressed.");
+                        continue;}
+
+                    ResultTracker result = new ResultTracker(component);
+
+                    try{
+                        yield return manager.StartCoroutine(SelectableHelper.SelectInteract(selectable));
+                        yield return null;}
+                    finally{
+                        outcome = result.Read();}
+
+                    if (!button.IsStayingDown){
+                        report.AppendLine("The " + symbol + " key was incorrect.");
+                        report.AppendLine("Sequence stopped.");
+                        break;}
+
+                    report.AppendLine("The " + symbol + " key was pressed correctly.");
+                }
+
+                if (!string.IsNullOrEmpty(outcome)){
+                    report.AppendLine(outcome);}
+
+                List<string> solved = new List<string>();
+                List<string> unsolved = new List<string>();
+
+                foreach (KeypadButton button in component.buttons){
+                    if (button.IsStayingDown){
+                        solved.Add(GetSymbolName(button));}
+                    else{
+                        unsolved.Add(GetSymbolName(button));}}
+
+                report.AppendLine("Symbols solved: " + (solved.Count == 0 ? "none" : string.Join(", ", solved.ToArray())) + ".");
+
+                report.AppendLine("Symbols unsolved: " + (unsolved.Count == 0 ? "none" : string.Join(", ", unsolved.ToArray())) + ".");
+
+                Context.Send(report.ToString());
+            }
+            finally{if (!manager.mission_ended)manager.IsBusy = false;}
         }
     }
 }

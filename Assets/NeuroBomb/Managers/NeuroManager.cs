@@ -1,6 +1,8 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Assets.Scripts.Progression;
+using Assets.Scripts.Settings;
 
 public class NeuroManager : MonoBehaviour {
 
@@ -14,6 +16,18 @@ public class NeuroManager : MonoBehaviour {
 
 	private void Start () 
 	{
+        //Skip tutorials and title
+        ProgressionManager.Instance.RecordHasWatchedGameOverview();
+        ProgressionManager.Instance.RecordHasCompletedControlsTutorial();
+
+		PlayerSettingsManager settings_manager = PlayerSettingsManager.Instance;
+		PlayerSettings settings = settings_manager.PlayerSettings;
+		settings.SkipTitleScreen = true;
+
+		//Auto Load Mods
+		settings.UseModsAlways = ConfigHelper.Get(false, "behavior_flags", "auto_load_mods");
+        Debug.Log("[NeuroBomb] auto_load_mods read as: " + settings.UseModsAlways);
+		settings_manager.SavePlayerSettings();
 	}
 
     private void OnDestroy()

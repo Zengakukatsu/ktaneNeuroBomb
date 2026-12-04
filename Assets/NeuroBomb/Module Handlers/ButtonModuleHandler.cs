@@ -145,7 +145,13 @@ public class ButtonModuleHandler : BombModuleHandler {
 			ResultTracker result = new ResultTracker(component);
 			Selectable selectable = component.button.GetComponent<Selectable>();
 
-			yield return manager.StartCoroutine(SelectableHelper.SelectInteract(selectable));
+			selectable.HandleSelect(true);
+			yield return new WaitForSeconds(NeuroConfig.SELECT_DELAY);
+
+			selectable.HandleInteract();
+			selectable.OnInteractEnded();
+			selectable.SetHighlight(false);
+
 			yield return null;
 
 			Context.Send("The button was tapped. " + result.Read());
@@ -297,7 +303,7 @@ public class ButtonModuleHandler : BombModuleHandler {
 
 			string releaseTime =timer.GetFormattedTime(timer.TimeRemaining, false);
 
-			selectable.HandleDeselect(null);
+			selectable.HandleDeselect(component.GetComponent<Selectable>());
 			handler.scheduled_release_digit = -1;
 
 			yield return null;

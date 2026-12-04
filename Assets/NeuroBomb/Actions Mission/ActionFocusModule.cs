@@ -16,6 +16,8 @@ public class ActionFocusModule : BusyAction<Selectable> {
 
 		foreach (ModuleInfo info in bomb_manager.modules)
 		{
+			if (info.component == bomb_manager.focus) continue;
+			if (info.component.IsSolved) continue;
 			available_modules[info.name] = info.component;
 		}
 	}
@@ -97,6 +99,7 @@ public class ActionFocusModule : BusyAction<Selectable> {
 		manager.focus = selectable.GetComponent<BombComponent>();
 
 		manager.MakeModuleWindow();
+		manager.MakeFocusWindow();
 
 		manager.IsBusy = false;
 	}

@@ -27,7 +27,7 @@ public class ActionCheckSides : BusyAction<string> {
 						new JsonSchema {
 							Type = JsonSchemaType.String,
 							Enum = new List<object> {
-								"top", "left", "right", "bottom"
+								"top", "left", "right", "bottom", "all"
 							}
 						}
 					}
@@ -46,11 +46,11 @@ public class ActionCheckSides : BusyAction<string> {
 		side = action_data.Data["side"].ToString();
 
 		int side_index = GetSideIndex(side);
-		if (side_index < 0 || side_index > 3){
+		if (side_index < 0 || side_index > 4){
 			return ExecutionResult.Failure("That side does not exist.");}
 
 		return ExecutionResult.Success(
-			"Checking the " + side + " side...");
+			"Checking the " + side + " side(s)...");
 	}
 
 	protected override void Execute(string side)
@@ -62,33 +62,62 @@ public class ActionCheckSides : BusyAction<string> {
 	{
 		manager.IsBusy = true;
 
-		yield return manager.StartCoroutine(BombRotationHelper.PeekSide(side));
+		string[] sides = side == "all"
+			? new[] { "bottom", "left", "top", "right" }
+			: new[] { side };
 
-		int side_index = GetSideIndex(side);
-		List<string> widgets = new List<string>();
+		List<string> side_reports = new List<string>();
 
-		foreach (Widget widget in UnityEngine.Object.FindObjectsOfType<Widget>())
+		foreach (string current_side in sides)
 		{
-			Quaternion relative_rotation = Quaternion.Inverse(manager.bomb.transform.rotation) * widget.transform.rotation;
-			float y = relative_rotation.eulerAngles.y;
-			int widget_side = Mathf.RoundToInt(y / 90f) % 4;
+			yield return manager.StartCoroutine(
+				BombRotationHelper.PeekSide(current_side));
 
-			if (widget_side != side_index) continue;
+			int side_index = GetSideIndex(current_side);
+			List<string> widgets = new List<string>();
 
-			string info = GetWidgetInfo(widget);
+			foreach (Widget widget in UnityEngine.Object.FindObjectsOfType<Widget>())
+			{
+				Quaternion relative_rotation =
+					Quaternion.Inverse(manager.bomb.transform.rotation) *
+					widget.transform.rotation;
 
-			if (!string.IsNullOrEmpty(info)){
-				widgets.Add(info);}
+				float y = relative_rotation.eulerAngles.y;
+				int widget_side = Mathf.RoundToInt(y / 90f) % 4;
+
+				if (widget_side != side_index)
+				{
+					continue;
+				}
+
+				string info = GetWidgetInfo(widget);
+
+				if (!string.IsNullOrEmpty(info))
+				{
+					widgets.Add(info);
+				}
+			}
+
+			string widget_info = widgets.Count == 0
+				? "no widgets."
+				: string.Join(" ", widgets.ToArray());
+
+			side_reports.Add(
+				string.Format("{0}: {1}", current_side, widget_info));
 		}
 
-		string widget_info = widgets.Count == 0
-			? "no widgets."
-			: string.Join(" ", widgets.ToArray());
-
-		Context.Send(string.Format(
-			"The {0} side has: {1}. There may be additional widgets on the other sides.",
-			side,
-			widget_info));
+		if (side == "all")
+		{
+			Context.Send(
+				"Results from checking all four sides: " +
+				string.Join(" ", side_reports.ToArray()));
+		}
+		else
+		{
+			Context.Send(
+				"The " + side + " side has: " +
+				string.Join(" ", side_reports.ToArray()));
+		}
 
 		manager.IsBusy = false;
 	}
@@ -99,6 +128,7 @@ public class ActionCheckSides : BusyAction<string> {
 		if (side == "left") return 1;
 		if (side == "top") return 2;
 		if (side == "right") return 3;
+		if (side == "all") return 4;
 		return -1;
 	}
 
