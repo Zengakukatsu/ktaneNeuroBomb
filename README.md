@@ -14,9 +14,11 @@ All actual integration code is under `Assets/NeuroBomb`.
 
 ## Current Functionality
 
+- Automatic title-screen skipping and configurable automatic mod loading
 - Menu and mission-binder navigation
 - Bomb inspection, rotation, and module focusing
 - Context and interactions for all 11 vanilla non-needy modules
+- Batched button presses for Keypads and Simon Says
 - Chair spinning
 - Configurable action descriptions at runtime
 - Supports completing missions 1.3, 2.1–2.4, and 3.1–3.7
@@ -42,12 +44,16 @@ All actual integration code is under `Assets/NeuroBomb`.
 - Neuro SDK WebSocket URL (IMPORTANT! THIS IS WHERE TO CHANGE IT)
 - Action descriptions
 - Whether leaderboard information is included in mission context
+- Auto Mod Loading toggle, skips the enable menu to give neuro immediate control.
 
 KTaNE creates a user-editable copy of the configuration when NeuroBomb is first loaded. On Windows, it is placed in:
 
 `%USERPROFILE%\AppData\LocalLow\Steel Crate Games\Keep Talking and Nobody Explodes\Modsettings`
 
 Edit the generated NeuroBomb settings file in that directory. Press `R` in-game to reload the configuration without restarting the game.
+
+Your settings are saved in `NeuroBomb-settings.txt`. Updating the mod won't replace them unless you deletethis file first.
+Changes to `auto_load_mods` require a restart.
 
 > The configuration contains placeholders for future features. Only the settings documented above are currently supported.
 
@@ -76,6 +82,7 @@ Interactions use KTaNE’s `Selectable` system to reproduce normal player action
 5. Under `Keep Talking ModKit`, open `Configure Mod` and fill out the required mod information.
 6. Select `Build Asset Bundle`.
 7. Copy the generated build files and `websocket-sharp.dll` into the KTaNE `Mods` folder.
+8. Start the game and manually enable the mod once. It will adjust the game settings to skip the title and auto load mods so Neuro will get automatic control on future starts.
 
 If you have any questions about installation you can message me on discord.
 If you are fine with just getting a ZIP of it instead you can just message me on discord or something.
@@ -85,7 +92,6 @@ Any prefab marked for `mod.bundle` will be included in the built asset bundle. A
 ## Current Limitations
 
 - No Needy Modules
-- Requires user input to enable mods prior to Neuro taking over. (I will eventually patch this out)
 - The module-knowledge system is not yet implemented.
 - Although the game lifecycle has been verified additional testing and polish are in progress.
 - Alarm action untested, it never went off for me. I will Force it to happen for testing later.
